@@ -1,0 +1,406 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  Activity,
+  BarChart3,
+  BedDouble,
+  Bell,
+  Boxes,
+  Briefcase,
+  Building2,
+  CalendarClock,
+  ChevronDown,
+  ChevronRight,
+  FlaskConical,
+  HeartPulse,
+  Hospital,
+  Landmark,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Microscope,
+  PackageSearch,
+  Pill,
+  Plus,
+  Receipt,
+  ScanLine,
+  Scissors,
+  Search,
+  Settings,
+  Shield,
+  ShieldCheck,
+  Siren,
+  Stethoscope,
+  UserRoundCheck,
+  Users,
+  Wallet,
+  X,
+} from "lucide-react";
+import { SIDEBAR_GROUPS, ROLE_PERMISSIONS } from "@/data/rbac";
+import { useErp } from "@/context/ErpContext";
+import { UserRole } from "@/types/erp";
+import { cn } from "@/lib/utils";
+import { ToastContainer } from "@/components/ui/ToastContainer";
+
+const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
+  LayoutDashboard,
+  Users,
+  CalendarClock,
+  UserRoundCheck,
+  HeartPulse,
+  Stethoscope,
+  BedDouble,
+  Siren,
+  Hospital,
+  Scissors,
+  Microscope,
+  FlaskConical,
+  ScanLine,
+  Pill,
+  PackageSearch,
+  Building2,
+  Receipt,
+  ShieldCheck,
+  Briefcase,
+  Wallet,
+  Landmark,
+  Boxes,
+  BarChart3,
+  Bell,
+  Settings,
+};
+
+const ALL_ROLES = Object.keys(ROLE_PERMISSIONS) as UserRole[];
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { currentUser, loginAsRole, logout, notifications, settings } = useErp();
+
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [roleMenuOpen, setRoleMenuOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [globalSearch, setGlobalSearch] = useState("");
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
+    overview: true,
+    clinical: true,
+    diagnostics: true,
+    "pharmacy-clinic": true,
+    "medical-staff": true,
+    finance: true,
+    operations: true,
+    system: true,
+  });
+
+  const allowedSet = useMemo(
+    () => new Set(ROLE_PERMISSIONS[currentUser.role].allowedModules),
+    [currentUser.role]
+  );
+
+  const visibleGroups = useMemo(() => {
+    return SIDEBAR_GROUPS.map((g) => ({
+      ...g,
+      items: g.items.filter((item) => allowedSet.has(item.id)),
+    })).filter((g) => g.items.length > 0);
+  }, [allowedSet]);
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  // Render full-page without shell on /login
+  if (pathname === "/login") {
+    return (
+      <>
+        {children}
+        <ToastContainer />
+      </>
+    );
+  }
+
+  const toggleGroup = (id: string) => {
+    setExpandedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = globalSearch.trim().toLowerCase();
+    if (!q) return;
+    if (q.includes("lab") || q.includes("test") || q.includes("diag")) router.push("/diagnostics");
+    else if (q.includes("pharm") || q.includes("med")) router.push("/pharmacy");
+    else if (q.includes("bill") || q.includes("inv")) router.push("/billing");
+    else if (q.includes("doc")) router.push("/doctors");
+    else if (q.includes("bed") || q.includes("ipd")) router.push("/ipd");
+    else if (q.includes("app")) router.push("/appointments");
+    else router.push("/patients");
+    setGlobalSearch("");
+  };
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col bg-[#142D4E] text-slate-200">
+      {/* Brand */}
+      <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-4">
+        <Link href="/" className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F9D8A] text-white shadow-sm">
+            <Activity className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold tracking-tight text-white">MedCore ERP</p>
+            <p className="truncate text-[10px] font-medium text-teal-300/90">Hospital · Lab · Clinic</p>
+          </div>
+        </Link>
+        <button
+          onClick={() => setMobileOpen(false)}
+          className="rounded-lg p-1 text-slate-300 hover:bg-white/10 lg:hidden"
+          aria-label="Close sidebar"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      {/* Navigation */}
+      <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 py-4 space-y-3">
+        {visibleGroups.map((group) => {
+          const isOpen = expandedGroups[group.id] ?? true;
+          return (
+            <div key={group.id}>
+              <button
+                onClick={() => toggleGroup(group.id)}
+                className="flex w-full items-center justify-between px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-200"
+              >
+                <span>{group.label}</span>
+                {isOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+              </button>
+              {isOpen && (
+                <div className="mt-1 space-y-0.5">
+                  {group.items.map((item) => {
+                    const Icon = ICON_MAP[item.icon] || LayoutDashboard;
+                    const active =
+                      item.href === "/"
+                        ? pathname === "/"
+                        : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                    return (
+                      <Link
+                        key={item.id}
+                        href={item.href}
+                        onClick={() => setMobileOpen(false)}
+                        className={cn(
+                          "group flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-all",
+                          active
+                            ? "bg-[#0F9D8A] text-white shadow-sm"
+                            : "text-slate-300 hover:bg-white/8 hover:text-white"
+                        )}
+                      >
+                        <span className="flex items-center gap-2.5 truncate">
+                          <Icon
+                            className={cn(
+                              "h-4 w-4 shrink-0",
+                              active ? "text-white" : "text-slate-400 group-hover:text-teal-300"
+                            )}
+                          />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {item.badge && (
+                          <span
+                            className={cn(
+                              "ml-2 rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+                              active
+                                ? "bg-white/20 text-white"
+                                : "bg-[#0F9D8A]/20 text-teal-300"
+                            )}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </nav>
+
+      {/* Bottom Profile Card */}
+      <div className="shrink-0 border-t border-white/10 p-3">
+        <div className="flex items-center gap-2.5 rounded-xl bg-white/6 p-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0F9D8A] text-xs font-bold text-white">
+            {currentUser.avatarInitials}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-semibold text-white">{currentUser.name}</p>
+            <p className="truncate text-[10px] text-teal-300">{currentUser.role}</p>
+          </div>
+          <button
+            onClick={() => {
+              logout();
+              router.push("/login");
+            }}
+            title="Sign out"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-[#F6F8FB]">
+      {/* Desktop Sidebar */}
+      <aside className="no-print hidden w-64 shrink-0 lg:block">
+        <div className="sticky top-0 h-screen">{sidebarContent}</div>
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="no-print fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]" onClick={() => setMobileOpen(false)} />
+          <div className="relative z-10 w-72 max-w-[85vw]">{sidebarContent}</div>
+        </div>
+      )}
+
+      {/* Main Content Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Bar */}
+        <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur-sm sm:px-6">
+          <div className="flex flex-1 items-center gap-3">
+            <button
+              onClick={() => setMobileOpen(true)}
+              className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden"
+              aria-label="Open menu"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+
+            <form onSubmit={handleSearchSubmit} className="relative hidden w-full max-w-md sm:block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={globalSearch}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+                placeholder="Search patients, lab orders, invoices, medicines..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2 pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#0F9D8A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F9D8A]/15"
+              />
+            </form>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-3">
+            {/* Quick Actions */}
+            <div className="relative">
+              <button
+                onClick={() => {
+                  setQuickAddOpen((v) => !v);
+                  setRoleMenuOpen(false);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F9D8A] px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#0C8272]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Quick Action</span>
+              </button>
+              {quickAddOpen && (
+                <div className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                  {[
+                    { label: "Register New Patient", href: "/patients/new" },
+                    { label: "Book Appointment", href: "/appointments?action=new" },
+                    { label: "Create Diagnostic Order", href: "/diagnostics?action=new" },
+                    { label: "Admit IPD Patient", href: "/ipd?action=new" },
+                    { label: "New Pharmacy Sale", href: "/pharmacy" },
+                    { label: "Generate Invoice", href: "/billing?action=new" },
+                  ].map((act) => (
+                    <Link
+                      key={act.label}
+                      href={act.href}
+                      onClick={() => setQuickAddOpen(false)}
+                      className="block rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-[#E6F7F4] hover:text-[#0C8272]"
+                    >
+                      {act.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* RBAC Role Switcher */}
+            <div className="relative">
+              <button
+                onClick={() => {
+                  setRoleMenuOpen((v) => !v);
+                  setQuickAddOpen(false);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                title="Switch active RBAC role"
+              >
+                <Shield className="h-3.5 w-3.5 text-[#0F9D8A]" />
+                <span className="hidden md:inline">{currentUser.role}</span>
+                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+              </button>
+              {roleMenuOpen && (
+                <div className="smooth-scroll absolute right-0 mt-2 max-h-96 w-64 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                  <div className="border-b border-slate-100 px-2.5 pb-2 pt-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      RBAC Role Preview (12 Roles)
+                    </p>
+                  </div>
+                  <div className="mt-1 space-y-0.5">
+                    {ALL_ROLES.map((role) => (
+                      <button
+                        key={role}
+                        onClick={() => {
+                          loginAsRole(role);
+                          setRoleMenuOpen(false);
+                        }}
+                        className={cn(
+                          "flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-colors",
+                          currentUser.role === role
+                            ? "bg-[#E6F7F4] font-semibold text-[#0C8272]"
+                            : "text-slate-700 hover:bg-slate-50"
+                        )}
+                      >
+                        <span>{role}</span>
+                        {currentUser.role === role && (
+                          <span className="h-2 w-2 rounded-full bg-[#0F9D8A]" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Notifications */}
+            <Link
+              href="/notifications"
+              className="relative rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50"
+              aria-label="Notifications"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                  {unreadCount}
+                </span>
+              )}
+            </Link>
+
+            {/* Login Page Shortcut */}
+            <Link
+              href="/login"
+              className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 xl:inline-flex"
+            >
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              {settings.hospitalName.split(" ")[0]}
+            </Link>
+          </div>
+        </header>
+
+        {/* Page Body */}
+        <main className="min-w-0 flex-1 overflow-x-clip p-4 sm:p-6">{children}</main>
+      </div>
+
+      <ToastContainer />
+    </div>
+  );
+}

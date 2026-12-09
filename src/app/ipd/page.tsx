@@ -1,0 +1,306 @@
+"use client";
+
+import React, { useState } from "react";
+import { BedDouble, CheckCircle2, ClipboardList, HeartPulse, LogOut, Plus } from "lucide-react";
+import { useErp } from "@/context/ErpContext";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Card, CardBody, CardHeader, StatCard } from "@/components/ui/Card";
+import { Badge, StatusBadge } from "@/components/ui/Badge";
+import { ConfirmDialog, Modal } from "@/components/ui/Modal";
+import { IpdAdmission } from "@/types/erp";
+
+export default function IpdPage() {
+  const { ipdAdmissions, beds, patients, doctors, admitPatient, dischargePatient } = useErp();
+
+  const [selectedId, setSelectedId] = useState(ipdAdmissions[0]?.id || "");
+  const [admitOpen, setAdmitOpen] = useState(false);
+  const [dischargeTarget, setDischargeTarget] = useState<IpdAdmission | null>(null);
+
+  const availableBeds = beds.filter((b) => b.status === "Available");
+  const activeAdmissions = ipdAdmissions.filter((a) => a.status === "Admitted");
+  const selected = ipdAdmissions.find((a) => a.id === selectedId) || ipdAdmissions[0];
+
+  const [form, setForm] = useState({
+    patientId: patients[1]?.id || patients[0]?.id || "",
+    bedId: availableBeds[0]?.id || "",
+    admittingDoctor: doctors[0]?.name || "",
+    diagnosis: "",
+    condition: "Stable" as IpdAdmission["condition"],
+    expectedDischarge: "2026-12-14",
+  });
+
+  const handleAdmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    admitPatient(form);
+    setAdmitOpen(false);
+    setForm((prev) => ({ ...prev, diagnosis: "" }));
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="IPD / Indoor Management"
+        subtitle="Inpatient admissions, ward & bed allocation, daily clinical progress notes, nursing records, and discharge workflow"
+        actions={
+          <button
+            onClick={() => {
+              if (availableBeds[0]) setForm((f) => ({ ...f, bedId: availableBeds[0].id }));
+              setAdmitOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F9D8A] px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#0C8272]"
+          >
+            <Plus className="h-4 w-4" />
+            Admit Patient &amp; Allocate Bed
+          </button>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Active IPD Admissions" value={activeAdmissions.length} icon={BedDouble} accent="navy" />
+        <StatCard label="Available Beds" value={availableBeds.length} subtext={`Out of ${beds.length} total`} icon={CheckCircle2} accent="teal" />
+        <StatCard
+          label="Critical Condition"
+          value={activeAdmissions.filter((a) => a.condition === "Critical").length}
+          icon={HeartPulse}
+          accent="rose"
+        />
+        <StatCard
+          label="Discharged (Recent)"
+          value={ipdAdmissions.filter((a) => a.status === "Discharged").length}
+          icon={ClipboardList}
+          accent="emerald"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        {/* Active Admissions List */}
+        <Card className="h-fit">
+          <CardHeader title="Admitted Patients" subtitle="Click to inspect chart, progress & nursing logs" />
+          <div className="divide-y divide-slate-100">
+            {ipdAdmissions.map((adm) => (
+              <button
+                key={adm.id}
+                onClick={() => setSelectedId(adm.id)}
+                className={`flex w-full items-start justify-between gap-3 px-4 py-3.5 text-left transition-colors ${
+                  selected?.id === adm.id ? "bg-[#E6F7F4]/70" : "hover:bg-slate-50"
+                }`}
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="navy">{adm.bedNumber}</Badge>
+                    <p className="text-xs font-bold text-slate-900">{adm.patientName}</p>
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    {adm.wardName} · {adm.admittingDoctor}
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-600 line-clamp-1">{adm.diagnosis}</p>
+                </div>
+                <div className="flex flex-col items-end gap-1">
+                  <StatusBadge status={adm.status} />
+                  <StatusBadge status={adm.condition} />
+                </div>
+              </button>
+            ))}
+          </div>
+        </Card>
+
+        {/* Detailed Inpatient Chart */}
+        {selected && (
+          <div className="space-y-5 xl:col-span-2">
+            <Card>
+              <CardHeader
+                title={`${selected.patientName} (${selected.bedNumber} · ${selected.wardName})`}
+                subtitle={`Admitted ${selected.admissionDate} · Attending: ${selected.admittingDoctor} · Est. Discharge: ${selected.expectedDischarge || "TBD"}`}
+                action={
+                  selected.status === "Admitted" ? (
+                    <button
+                      onClick={() => setDischargeTarget(selected)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-600 hover:text-white"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      Discharge Patient
+                    </button>
+                  ) : (
+                    <StatusBadge status="Discharged" />
+                  )
+                }
+              />
+              <CardBody className="space-y-5">
+                <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-4">
+                  <p className="text-[11px] font-semibold uppercase text-slate-400">Primary Admission Diagnosis</p>
+                  <p className="mt-1 text-sm font-bold text-[#142D4E]">{selected.diagnosis}</p>
+                </div>
+
+                {/* Daily Progress Notes */}
+                <div>
+                  <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Daily Doctor Progress Notes
+                  </h4>
+                  <div className="space-y-2.5">
+                    {selected.dailyNotes.map((n, i) => (
+                      <div key={i} className="rounded-xl border border-slate-200/80 p-3.5">
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span className="font-semibold text-slate-800">{n.author}</span>
+                          <span>{n.date}</span>
+                        </div>
+                        <p className="mt-1.5 text-xs leading-relaxed text-slate-700">{n.note}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Nursing & Medication Administration Records */}
+                <div>
+                  <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Nursing Care &amp; Medication Administration (MAR)
+                  </h4>
+                  {selected.nursingRecords.length === 0 ? (
+                    <p className="text-xs text-slate-400">No nursing shift records logged yet.</p>
+                  ) : (
+                    <div className="overflow-x-auto rounded-xl border border-slate-200/80">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
+                          <tr>
+                            <th className="px-3.5 py-2.5">Time</th>
+                            <th className="px-3.5 py-2.5">Nurse</th>
+                            <th className="px-3.5 py-2.5">Vitals</th>
+                            <th className="px-3.5 py-2.5">Medication Administered</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {selected.nursingRecords.map((r, i) => (
+                            <tr key={i}>
+                              <td className="px-3.5 py-2.5 font-semibold text-slate-800">{r.time}</td>
+                              <td className="px-3.5 py-2.5 text-slate-700">{r.nurse}</td>
+                              <td className="px-3.5 py-2.5 text-slate-600">{r.vitals}</td>
+                              <td className="px-3.5 py-2.5 font-medium text-[#0C8272]">{r.medicationGiven}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </CardBody>
+            </Card>
+          </div>
+        )}
+      </div>
+
+      {/* Admit Patient Modal */}
+      <Modal
+        open={admitOpen}
+        onClose={() => setAdmitOpen(false)}
+        title="IPD Admission & Bed Allocation"
+        subtitle="Assign an available ward bed and attending physician"
+      >
+        <form onSubmit={handleAdmit} className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Select Patient *</label>
+              <select
+                value={form.patientId}
+                onChange={(e) => setForm({ ...form, patientId: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs"
+              >
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.fullName} ({p.id})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Available Ward &amp; Bed *</label>
+              <select
+                required
+                value={form.bedId}
+                onChange={(e) => setForm({ ...form, bedId: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs"
+              >
+                {availableBeds.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.bedNumber} — {b.wardName} (${b.dailyRate}/day)
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Admitting Doctor *</label>
+              <select
+                value={form.admittingDoctor}
+                onChange={(e) => setForm({ ...form, admittingDoctor: e.target.value })}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs"
+              >
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.name}>
+                    {d.name} ({d.department})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Patient Condition</label>
+              <select
+                value={form.condition}
+                onChange={(e) => setForm({ ...form, condition: e.target.value as IpdAdmission["condition"] })}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs"
+              >
+                <option>Stable</option>
+                <option>Observation</option>
+                <option>Improving</option>
+                <option>Critical</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">Admitting Diagnosis *</label>
+            <input
+              required
+              value={form.diagnosis}
+              onChange={(e) => setForm({ ...form, diagnosis: e.target.value })}
+              placeholder="e.g. Community-Acquired Pneumonia requiring IV therapy"
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">Expected Discharge Date</label>
+            <input
+              type="date"
+              value={form.expectedDischarge}
+              onChange={(e) => setForm({ ...form, expectedDischarge: e.target.value })}
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs"
+            />
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <button
+              type="button"
+              onClick={() => setAdmitOpen(false)}
+              className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-lg bg-[#0F9D8A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0C8272]"
+            >
+              Confirm Admission
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(dischargeTarget)}
+        onClose={() => setDischargeTarget(null)}
+        onConfirm={() => {
+          if (dischargeTarget) dischargePatient(dischargeTarget.id);
+        }}
+        title="Confirm Patient Discharge"
+        description={`Discharge ${dischargeTarget?.patientName} from ${dischargeTarget?.bedNumber} (${dischargeTarget?.wardName})? This will immediately release the bed back to Available status.`}
+        confirmLabel="Confirm Discharge"
+        danger
+      />
+    </div>
+  );
+}
