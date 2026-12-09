@@ -110,6 +110,7 @@ interface ErpContextValue {
     diagnosis: string;
     condition: IpdAdmission["condition"];
     expectedDischarge?: string;
+    admissionVitals?: IpdAdmission["admissionVitals"];
   }) => void;
   dischargePatient: (admissionId: string) => void;
   emergencyCases: EmergencyCase[];
@@ -427,11 +428,20 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       diagnosis: string;
       condition: IpdAdmission["condition"];
       expectedDischarge?: string;
+      admissionVitals?: IpdAdmission["admissionVitals"];
     }) => {
       const patient = patients.find((p) => p.id === data.patientId);
       const bed = beds.find((b) => b.id === data.bedId);
       if (!patient || !bed) return;
       const today = new Date().toISOString().slice(0, 10);
+
+      const vitalsSummary = data.admissionVitals
+        ? `BP ${data.admissionVitals.bp}, Pulse ${data.admissionVitals.pulse}, SpO2 ${data.admissionVitals.spo2}, Weight ${data.admissionVitals.weight}${
+            data.admissionVitals.isPregnant && data.admissionVitals.fetalHeartRate
+              ? `, Fetal HR ${data.admissionVitals.fetalHeartRate}`
+              : ""
+          }`
+        : "";
 
       const newAdmission: IpdAdmission = {
         id: generateId("IPD"),
@@ -446,14 +456,24 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         diagnosis: data.diagnosis,
         condition: data.condition,
         status: "Admitted",
+        admissionVitals: data.admissionVitals,
         dailyNotes: [
           {
             date: `${today} 09:00`,
             author: data.admittingDoctor,
-            note: `Initial inpatient admission for ${data.diagnosis}.`,
+            note: `Initial inpatient admission for ${data.diagnosis}.${vitalsSummary ? ` Admission Vitals: ${vitalsSummary}.` : ""}`,
           },
         ],
-        nursingRecords: [],
+        nursingRecords: vitalsSummary
+          ? [
+              {
+                time: "Admission",
+                nurse: "Admission Triage RN",
+                vitals: vitalsSummary,
+                medicationGiven: "Initial admission vitals recorded",
+              },
+            ]
+          : [],
       };
 
       setIpdAdmissions((prev) => [newAdmission, ...prev]);

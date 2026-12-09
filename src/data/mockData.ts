@@ -612,6 +612,13 @@ export const INITIAL_IPD_ADMISSIONS: IpdAdmission[] = [
     diagnosis: "Paroxysmal Atrial Fibrillation with Rapid Ventricular Response",
     condition: "Critical",
     status: "Admitted",
+    admissionVitals: {
+      bp: "114/72 mmHg",
+      pulse: "88 bpm",
+      spo2: "97%",
+      weight: "64 kg",
+      isPregnant: false,
+    },
     dailyNotes: [
       { date: "2026-12-08 07:30", author: "Dr. Julian Thorne", note: "Rate controlled on IV Diltiazem drip. Transitioning to oral Metoprolol today if sinus rhythm holds." },
       { date: "2026-12-07 19:00", author: "Dr. Julian Thorne", note: "Admitted to ICU for telemetry monitoring and anticoagulation workup." },
@@ -634,6 +641,13 @@ export const INITIAL_IPD_ADMISSIONS: IpdAdmission[] = [
     diagnosis: "Unstable Angina — Post Coronary Angiography",
     condition: "Improving",
     status: "Admitted",
+    admissionVitals: {
+      bp: "128/78 mmHg",
+      pulse: "70 bpm",
+      spo2: "99%",
+      weight: "82 kg",
+      isPregnant: false,
+    },
     dailyNotes: [
       { date: "2026-12-08 08:10", author: "Dr. Julian Thorne", note: "No chest pain overnight. Troponin trending down. Ready for step-down ward tomorrow." },
     ],
@@ -654,6 +668,13 @@ export const INITIAL_IPD_ADMISSIONS: IpdAdmission[] = [
     diagnosis: "Acute-on-Chronic Kidney Injury & Dehydration",
     condition: "Stable",
     status: "Admitted",
+    admissionVitals: {
+      bp: "132/82 mmHg",
+      pulse: "74 bpm",
+      spo2: "98%",
+      weight: "59 kg",
+      isPregnant: false,
+    },
     dailyNotes: [
       { date: "2026-12-08 08:00", author: "Dr. Aisha Rahman", note: "Creatinine improved from 2.8 to 1.9 mg/dL. Continue isotonic fluids." },
     ],

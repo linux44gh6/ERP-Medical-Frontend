@@ -173,6 +173,14 @@ export interface IpdAdmission {
   diagnosis: string;
   condition: "Stable" | "Critical" | "Improving" | "Observation";
   status: "Admitted" | "Discharged";
+  admissionVitals?: {
+    bp: string;
+    pulse: string;
+    spo2: string;
+    weight: string;
+    isPregnant?: boolean;
+    fetalHeartRate?: string;
+  };
   dailyNotes: { date: string; author: string; note: string }[];
   nursingRecords: { time: string; nurse: string; vitals: string; medicationGiven: string }[];
 }
