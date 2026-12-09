@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { BellRing, Calendar as CalendarIcon, CheckCircle2, Clock, List, Plus, X, XCircle } from "lucide-react";
 import { useErp } from "@/context/ErpContext";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -36,6 +36,12 @@ export default function AppointmentsPage() {
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [bookingOpen, setBookingOpen] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<Appointment | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("action") === "new") {
+      setBookingOpen(true);
+    }
+  }, []);
 
   const [form, setForm] = useState({
     patientId: patients[0]?.id || "",

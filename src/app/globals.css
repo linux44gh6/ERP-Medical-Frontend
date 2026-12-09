@@ -98,10 +98,44 @@ body {
 }
 
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
   .no-print {
     display: none !important;
   }
+
+  html,
   body {
     background: #FFFFFF !important;
+    color: #0F172A !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Isolate printable report when a report modal is open */
+  body.printing-report * {
+    visibility: hidden !important;
+  }
+
+  body.printing-report .printable-report-sheet,
+  body.printing-report .printable-report-sheet * {
+    visibility: visible !important;
+  }
+
+  body.printing-report .printable-report-sheet {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #FFFFFF !important;
+    overflow: visible !important;
   }
 }

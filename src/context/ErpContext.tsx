@@ -113,7 +113,11 @@ interface ErpContextValue {
   }) => void;
   dischargePatient: (admissionId: string) => void;
   emergencyCases: EmergencyCase[];
+  addEmergencyCase: (er: Omit<EmergencyCase, "id" | "arrivalTime">) => void;
+  updateEmergencyStatus: (id: string, status: EmergencyCase["status"]) => void;
   otSchedules: OtSchedule[];
+  addOtSchedule: (ot: Omit<OtSchedule, "id">) => void;
+  updateOtStatus: (id: string, status: OtSchedule["status"]) => void;
 
   // Diagnostics
   testCatalog: DiagnosticTest[];
@@ -147,6 +151,7 @@ interface ErpContextValue {
   createInvoice: (inv: Omit<Invoice, "id" | "invoiceNo">) => void;
   recordInvoicePayment: (invoiceId: string, amount: number, method: string) => void;
   insuranceClaims: InsuranceClaim[];
+  updateInsuranceClaimStatus: (id: string, status: InsuranceClaim["status"], approvedAmount?: number) => void;
   staff: StaffMember[];
   leaveRequests: LeaveRequest[];
   updateLeaveStatus: (id: string, status: LeaveRequest["status"]) => void;
@@ -177,8 +182,8 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   const [opdVisits, setOpdVisits] = useState<OpdVisit[]>(INITIAL_OPD_VISITS);
   const [beds, setBeds] = useState<Bed[]>(INITIAL_BEDS);
   const [ipdAdmissions, setIpdAdmissions] = useState<IpdAdmission[]>(INITIAL_IPD_ADMISSIONS);
-  const [emergencyCases] = useState<EmergencyCase[]>(INITIAL_EMERGENCY_CASES);
-  const [otSchedules] = useState<OtSchedule[]>(INITIAL_OT_SCHEDULES);
+  const [emergencyCases, setEmergencyCases] = useState<EmergencyCase[]>(INITIAL_EMERGENCY_CASES);
+  const [otSchedules, setOtSchedules] = useState<OtSchedule[]>(INITIAL_OT_SCHEDULES);
 
   const [testCatalog, setTestCatalog] = useState<DiagnosticTest[]>(DIAGNOSTIC_CATALOG);
   const [diagnosticOrders, setDiagnosticOrders] = useState<DiagnosticOrder[]>(INITIAL_DIAGNOSTIC_ORDERS);
@@ -188,7 +193,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
 
   const [clinics, setClinics] = useState<ClinicBranch[]>(INITIAL_CLINICS);
   const [invoices, setInvoices] = useState<Invoice[]>(INITIAL_INVOICES);
-  const [insuranceClaims] = useState<InsuranceClaim[]>(INITIAL_INSURANCE_CLAIMS);
+  const [insuranceClaims, setInsuranceClaims] = useState<InsuranceClaim[]>(INITIAL_INSURANCE_CLAIMS);
   const [staff] = useState<StaffMember[]>(INITIAL_STAFF);
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>(INITIAL_LEAVE_REQUESTS);
 
@@ -721,6 +726,65 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     [pushToast]
   );
 
+  const addEmergencyCase = useCallback(
+    (er: Omit<EmergencyCase, "id" | "arrivalTime">) => {
+      const arrivalTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      setEmergencyCases((prev) => [{ ...er, id: generateId("ER"), arrivalTime }, ...prev]);
+      pushToast({
+        title: "Emergency Case Logged",
+        description: `${er.patientName} assigned to ${er.bay} (${er.triageLevel})`,
+        type: er.triageLevel.includes("Red") ? "error" : "warning",
+      });
+    },
+    [pushToast]
+  );
+
+  const updateEmergencyStatus = useCallback(
+    (id: string, status: EmergencyCase["status"]) => {
+      setEmergencyCases((prev) => prev.map((e) => (e.id === id ? { ...e, status } : e)));
+      pushToast({ title: "ER Case Updated", description: `Status changed to ${status}`, type: "info" });
+    },
+    [pushToast]
+  );
+
+  const addOtSchedule = useCallback(
+    (ot: Omit<OtSchedule, "id">) => {
+      setOtSchedules((prev) => [{ ...ot, id: generateId("OT") }, ...prev]);
+      pushToast({
+        title: "Surgery Scheduled",
+        description: `${ot.procedure} in ${ot.otRoom} on ${ot.date}`,
+        type: "success",
+      });
+    },
+    [pushToast]
+  );
+
+  const updateOtStatus = useCallback(
+    (id: string, status: OtSchedule["status"]) => {
+      setOtSchedules((prev) => prev.map((o) => (o.id === id ? { ...o, status } : o)));
+      pushToast({ title: "OT Status Updated", description: `Procedure marked ${status}`, type: "info" });
+    },
+    [pushToast]
+  );
+
+  const updateInsuranceClaimStatus = useCallback(
+    (id: string, status: InsuranceClaim["status"], approvedAmount?: number) => {
+      setInsuranceClaims((prev) =>
+        prev.map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                status,
+                approvedAmount: approvedAmount !== undefined ? approvedAmount : status === "Approved" || status === "Settled" ? c.claimAmount : c.approvedAmount,
+              }
+            : c
+        )
+      );
+      pushToast({ title: `Insurance Claim ${status}`, type: status === "Rejected" ? "warning" : "success" });
+    },
+    [pushToast]
+  );
+
   const markNotificationRead = useCallback((id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
   }, []);
@@ -766,7 +830,11 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         admitPatient,
         dischargePatient,
         emergencyCases,
+        addEmergencyCase,
+        updateEmergencyStatus,
         otSchedules,
+        addOtSchedule,
+        updateOtStatus,
         testCatalog,
         addDiagnosticTest,
         diagnosticOrders,
@@ -783,6 +851,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         createInvoice,
         recordInvoicePayment,
         insuranceClaims,
+        updateInsuranceClaimStatus,
         staff,
         leaveRequests,
         updateLeaveStatus,

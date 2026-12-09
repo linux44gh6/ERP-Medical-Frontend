@@ -78,12 +78,25 @@ const ALL_ROLES = Object.keys(ROLE_PERMISSIONS) as UserRole[];
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { currentUser, loginAsRole, logout, notifications, settings } = useErp();
+  const {
+    currentUser,
+    loginAsRole,
+    logout,
+    notifications,
+    settings,
+    patients,
+    doctors,
+    diagnosticOrders,
+    medicines,
+    invoices,
+    emergencyCases,
+  } = useErp();
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
     overview: true,
     clinical: true,
@@ -108,6 +121,63 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [allowedSet]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+
+  const liveBadges: Record<string, string | undefined> = useMemo(() => {
+    const activeEr = emergencyCases.filter((e) => e.status !== "Discharged").length;
+    const pendingDiag = diagnosticOrders.filter(
+      (d) => d.status !== "Pathologist Approved" && d.status !== "Delivered"
+    ).length;
+    const lowStock = medicines.filter((m) => m.stockQty <= m.reorderLevel).length;
+    return {
+      emergency: activeEr > 0 ? String(activeEr) : undefined,
+      diagnostics: pendingDiag > 0 ? String(pendingDiag) : undefined,
+      "medicine-inventory": lowStock > 0 ? String(lowStock) : undefined,
+      notifications: unreadCount > 0 ? String(unreadCount) : undefined,
+    };
+  }, [emergencyCases, diagnosticOrders, medicines, unreadCount]);
+
+  const searchResults = useMemo(() => {
+    const q = globalSearch.trim().toLowerCase();
+    if (q.length < 2) return [];
+    const results: { type: string; title: string; subtitle: string; href: string }[] = [];
+
+    patients
+      .filter((p) => p.fullName.toLowerCase().includes(q) || p.id.toLowerCase().includes(q) || p.phone.includes(q))
+      .slice(0, 3)
+      .forEach((p) =>
+        results.push({ type: "Patient", title: p.fullName, subtitle: `${p.id} · ${p.bloodGroup}`, href: `/patients/${p.id}` })
+      );
+
+    doctors
+      .filter((d) => d.name.toLowerCase().includes(q) || d.department.toLowerCase().includes(q))
+      .slice(0, 2)
+      .forEach((d) =>
+        results.push({ type: "Doctor", title: d.name, subtitle: `${d.department} · ${d.availability}`, href: "/doctors" })
+      );
+
+    diagnosticOrders
+      .filter((o) => o.orderNumber.toLowerCase().includes(q) || o.patientName.toLowerCase().includes(q) || o.testNames.join(" ").toLowerCase().includes(q))
+      .slice(0, 2)
+      .forEach((o) =>
+        results.push({ type: "Lab Order", title: o.orderNumber, subtitle: `${o.patientName} · ${o.status}`, href: "/diagnostics" })
+      );
+
+    medicines
+      .filter((m) => m.name.toLowerCase().includes(q) || m.sku.toLowerCase().includes(q))
+      .slice(0, 2)
+      .forEach((m) =>
+        results.push({ type: "Medicine", title: m.name, subtitle: `SKU ${m.sku} · ${m.stockQty} in stock`, href: "/medicine-inventory" })
+      );
+
+    invoices
+      .filter((i) => i.invoiceNo.toLowerCase().includes(q) || i.patientName.toLowerCase().includes(q))
+      .slice(0, 2)
+      .forEach((i) =>
+        results.push({ type: "Invoice", title: i.invoiceNo, subtitle: `${i.patientName} · ${i.status}`, href: "/billing" })
+      );
+
+    return results.slice(0, 8);
+  }, [globalSearch, patients, doctors, diagnosticOrders, medicines, invoices]);
 
   // Render full-page without shell on /login
   if (pathname === "/login") {
@@ -201,7 +271,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           />
                           <span className="truncate">{item.label}</span>
                         </span>
-                        {item.badge && (
+                        {(liveBadges[item.id] ?? item.badge) && (
                           <span
                             className={cn(
                               "ml-2 rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
@@ -210,7 +280,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                 : "bg-[#0F9D8A]/20 text-teal-300"
                             )}
                           >
-                            {item.badge}
+                            {liveBadges[item.id] ?? item.badge}
                           </span>
                         )}
                       </Link>
@@ -281,10 +351,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <input
                 type="text"
                 value={globalSearch}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                 onChange={(e) => setGlobalSearch(e.target.value)}
-                placeholder="Search patients, lab orders, invoices, medicines..."
+                placeholder="Search patients, doctors, lab orders, invoices, medicines..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-2 pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#0F9D8A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F9D8A]/15"
               />
+              {searchFocused && globalSearch.trim().length >= 2 && (
+                <div className="modal-scroll absolute left-0 right-0 mt-2 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                  {searchResults.length === 0 ? (
+                    <p className="px-3 py-4 text-center text-xs text-slate-400">
+                      No matching records found for &ldquo;{globalSearch}&rdquo;
+                    </p>
+                  ) : (
+                    searchResults.map((res, i) => (
+                      <Link
+                        key={`${res.href}-${i}`}
+                        href={res.href}
+                        onClick={() => {
+                          setGlobalSearch("");
+                          setSearchFocused(false);
+                        }}
+                        className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs hover:bg-[#E6F7F4]/60"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-slate-900">{res.title}</p>
+                          <p className="truncate text-[11px] text-slate-500">{res.subtitle}</p>
+                        </div>
+                        <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-[#142D4E]">
+                          {res.type}
+                        </span>
+                      </Link>
+                    ))
+                  )}
+                </div>
+              )}
             </form>
           </div>
 
@@ -305,6 +406,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
                   {[
                     { label: "Register New Patient", href: "/patients/new" },
+                    { label: "Add New Nurse", href: "/nurses/new" },
                     { label: "Book Appointment", href: "/appointments?action=new" },
                     { label: "Create Diagnostic Order", href: "/diagnostics?action=new" },
                     { label: "Admit IPD Patient", href: "/ipd?action=new" },

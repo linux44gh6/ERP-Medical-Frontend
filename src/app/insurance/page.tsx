@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { CheckCircle2, Clock, ShieldCheck } from "lucide-react";
+import { Check, CheckCircle2, Clock, ShieldCheck, X } from "lucide-react";
 import { useErp } from "@/context/ErpContext";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, StatCard } from "@/components/ui/Card";
@@ -9,7 +9,7 @@ import { StatusBadge } from "@/components/ui/Badge";
 import { formatCurrency } from "@/lib/utils";
 
 export default function InsurancePage() {
-  const { insuranceClaims } = useErp();
+  const { insuranceClaims, updateInsuranceClaimStatus } = useErp();
 
   const totalClaimed = insuranceClaims.reduce((s, c) => s + c.claimAmount, 0);
   const totalApproved = insuranceClaims.reduce((s, c) => s + c.approvedAmount, 0);
@@ -33,7 +33,7 @@ export default function InsurancePage() {
       </div>
 
       <Card>
-        <div className="overflow-x-auto">
+        <div className="smooth-scroll overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase text-slate-500">
               <tr>
@@ -44,6 +44,7 @@ export default function InsurancePage() {
                 <th className="px-4 py-3">Claimed</th>
                 <th className="px-4 py-3">Approved</th>
                 <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Adjudication</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -60,6 +61,39 @@ export default function InsurancePage() {
                   <td className="px-4 py-3.5 font-semibold text-emerald-700">{formatCurrency(c.approvedAmount)}</td>
                   <td className="px-4 py-3.5">
                     <StatusBadge status={c.status} />
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      {(c.status === "Submitted" || c.status === "Under Review") && (
+                        <>
+                          <button
+                            onClick={() => updateInsuranceClaimStatus(c.id, "Approved", c.claimAmount)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#0F9D8A] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0B7D6E]"
+                          >
+                            <Check className="h-3 w-3" />
+                            Approve
+                          </button>
+                          <button
+                            onClick={() => updateInsuranceClaimStatus(c.id, "Rejected", 0)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-600 hover:text-white"
+                          >
+                            <X className="h-3 w-3" />
+                            Reject
+                          </button>
+                        </>
+                      )}
+                      {c.status === "Approved" && (
+                        <button
+                          onClick={() => updateInsuranceClaimStatus(c.id, "Settled", c.approvedAmount)}
+                          className="rounded-lg bg-[#142D4E] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0E2038]"
+                        >
+                          Mark Settled
+                        </button>
+                      )}
+                      {(c.status === "Settled" || c.status === "Rejected") && (
+                        <span className="text-[11px] text-slate-400">Finalized</span>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

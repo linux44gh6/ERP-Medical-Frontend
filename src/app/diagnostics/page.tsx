@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -65,6 +65,12 @@ export default function DiagnosticsPage() {
   const [catFilter, setCatFilter] = useState<string>("All");
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [addTestModalOpen, setAddTestModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("action") === "new") {
+      setOrderModalOpen(true);
+    }
+  }, []);
   const [previewOrder, setPreviewOrder] = useState<DiagnosticOrder | null>(null);
 
   // Order creation state

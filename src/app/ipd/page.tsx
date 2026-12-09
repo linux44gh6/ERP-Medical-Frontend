@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { BedDouble, CheckCircle2, ClipboardList, HeartPulse, LogOut, Plus } from "lucide-react";
 import { useErp } from "@/context/ErpContext";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -15,6 +15,12 @@ export default function IpdPage() {
   const [selectedId, setSelectedId] = useState(ipdAdmissions[0]?.id || "");
   const [admitOpen, setAdmitOpen] = useState(false);
   const [dischargeTarget, setDischargeTarget] = useState<IpdAdmission | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("action") === "new") {
+      setAdmitOpen(true);
+    }
+  }, []);
 
   const availableBeds = beds.filter((b) => b.status === "Available");
   const activeAdmissions = ipdAdmissions.filter((a) => a.status === "Admitted");
