@@ -33,10 +33,14 @@ import {
   SmsLogEntry,
   SmsTarget,
   StaffMember,
+  SubscriptionPlan,
+  TenantFacilityType,
+  TenantOrganization,
   UserAccount,
   UserRole,
   VoipConfig,
 } from "@/types/erp";
+import { INITIAL_TENANTS, PLAN_CATALOG } from "@/data/tenants";
 import {
   DIAGNOSTIC_CATALOG,
   INITIAL_APPOINTMENTS,
@@ -84,6 +88,25 @@ export interface HospitalSettings {
 }
 
 interface ErpContextValue {
+  // Multi-Tenant SaaS State
+  tenants: TenantOrganization[];
+  activeTenant: TenantOrganization;
+  switchTenant: (tenantId: string) => void;
+  registerTenantOrganization: (payload: {
+    name: string;
+    slug: string;
+    facilityType: TenantFacilityType;
+    plan: SubscriptionPlan;
+    adminName: string;
+    adminEmail: string;
+    phone: string;
+    city: string;
+    address: string;
+    bedCapacity?: number;
+  }) => TenantOrganization;
+  updateTenantStatus: (tenantId: string, status: TenantOrganization["status"]) => void;
+  upgradeTenantPlan: (tenantId: string, plan: SubscriptionPlan) => void;
+
   // Auth & RBAC
   currentUser: UserAccount;
   isAuthenticated: boolean;
@@ -214,6 +237,10 @@ interface ErpContextValue {
 const ErpContext = createContext<ErpContextValue | null>(null);
 
 export function ErpProvider({ children }: { children: React.ReactNode }) {
+  const [tenants, setTenants] = useState<TenantOrganization[]>(INITIAL_TENANTS);
+  const [activeTenantId, setActiveTenantId] = useState<string>(INITIAL_TENANTS[0].id);
+  const activeTenant = tenants.find((t) => t.id === activeTenantId) || tenants[0];
+
   const [users, setUsers] = useState<UserAccount[]>(INITIAL_USERS);
   const [currentUser, setCurrentUser] = useState<UserAccount>(INITIAL_USERS[0]);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
@@ -358,6 +385,128 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  const switchTenant = useCallback(
+    (tenantId: string) => {
+      const target = tenants.find((t) => t.id === tenantId);
+      if (!target) return;
+      setActiveTenantId(target.id);
+      setSettings((prev) => ({
+        ...prev,
+        hospitalName: target.name,
+        address: target.address,
+        phone: target.phone,
+        email: target.adminEmail,
+      }));
+      pushToast({
+        title: `Switched Workspace`,
+        description: `${target.name} (${target.plan})`,
+        type: "info",
+      });
+    },
+    [tenants, pushToast]
+  );
+
+  const registerTenantOrganization = useCallback(
+    (payload: {
+      name: string;
+      slug: string;
+      facilityType: TenantFacilityType;
+      plan: SubscriptionPlan;
+      adminName: string;
+      adminEmail: string;
+      phone: string;
+      city: string;
+      address: string;
+      bedCapacity?: number;
+    }) => {
+      const planCfg = PLAN_CATALOG[payload.plan];
+      const newTenant: TenantOrganization = {
+        id: `TNT-${Math.floor(1004 + Math.random() * 8900)}`,
+        name: payload.name.trim(),
+        slug: payload.slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-") || "clinic",
+        facilityType: payload.facilityType,
+        plan: payload.plan,
+        status: "Trial",
+        adminName: payload.adminName.trim(),
+        adminEmail: payload.adminEmail.trim(),
+        phone: payload.phone.trim(),
+        city: payload.city.trim(),
+        address: payload.address.trim(),
+        bedCapacity: payload.bedCapacity || 0,
+        activeUsers: 1,
+        monthlyFee: planCfg.price,
+        enabledModules: planCfg.modules,
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+
+      const initials = payload.adminName
+        .split(" ")
+        .map((n) => n[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase();
+
+      const adminUser: UserAccount = {
+        id: generateId("USR"),
+        name: payload.adminName.trim(),
+        email: payload.adminEmail.trim(),
+        role: "Hospital Admin",
+        department: "Administration",
+        branch: payload.name.trim(),
+        status: "Active",
+        lastLogin: "Just now",
+        avatarInitials: initials || "AD",
+      };
+
+      setTenants((prev) => [newTenant, ...prev]);
+      setActiveTenantId(newTenant.id);
+      setUsers((prev) => [adminUser, ...prev]);
+      setCurrentUser(adminUser);
+      setIsAuthenticated(true);
+      setSettings((prev) => ({
+        ...prev,
+        hospitalName: newTenant.name,
+        address: newTenant.address,
+        phone: newTenant.phone,
+        email: newTenant.adminEmail,
+      }));
+      pushToast({
+        title: `Workspace Provisioned!`,
+        description: `${newTenant.name} (${newTenant.slug}.medcore.health) is now live.`,
+        type: "success",
+      });
+      return newTenant;
+    },
+    [pushToast]
+  );
+
+  const updateTenantStatus = useCallback(
+    (tenantId: string, status: TenantOrganization["status"]) => {
+      setTenants((prev) => prev.map((t) => (t.id === tenantId ? { ...t, status } : t)));
+      pushToast({ title: `Tenant Status Updated`, description: `Organization marked ${status}`, type: "info" });
+    },
+    [pushToast]
+  );
+
+  const upgradeTenantPlan = useCallback(
+    (tenantId: string, plan: SubscriptionPlan) => {
+      const planCfg = PLAN_CATALOG[plan];
+      setTenants((prev) =>
+        prev.map((t) =>
+          t.id === tenantId
+            ? { ...t, plan, monthlyFee: planCfg.price, enabledModules: planCfg.modules, status: "Active" }
+            : t
+        )
+      );
+      pushToast({
+        title: `Subscription Updated`,
+        description: `Upgraded tenant to ${plan} ($${planCfg.price}/mo)`,
+        type: "success",
+      });
+    },
+    [pushToast]
+  );
 
   const loginAsRole = useCallback(
     (role: UserRole, email?: string) => {
@@ -1187,6 +1336,12 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   return (
     <ErpContext.Provider
       value={{
+        tenants,
+        activeTenant,
+        switchTenant,
+        registerTenantOrganization,
+        updateTenantStatus,
+        upgradeTenantPlan,
         currentUser,
         isAuthenticated,
         loginAsRole,

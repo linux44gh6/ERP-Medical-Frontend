@@ -470,3 +470,33 @@ export interface SmsTarget {
   phoneNumber: string;
   subtitle?: string;
 }
+
+export type TenantFacilityType =
+  | "Hospital"
+  | "Diagnostic Center"
+  | "Clinic"
+  | "Integrated Healthcare Network";
+
+export type SubscriptionPlan =
+  | "Clinic Starter"
+  | "Diagnostic Pro"
+  | "Hospital Enterprise";
+
+export interface TenantOrganization {
+  id: string;
+  name: string;
+  slug: string;
+  facilityType: TenantFacilityType;
+  plan: SubscriptionPlan;
+  status: "Active" | "Trial" | "Suspended";
+  adminName: string;
+  adminEmail: string;
+  phone: string;
+  city: string;
+  address: string;
+  bedCapacity: number;
+  activeUsers: number;
+  monthlyFee: number;
+  enabledModules: string[];
+  createdAt: string;
+}

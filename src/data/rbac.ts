@@ -81,6 +81,7 @@ export const SIDEBAR_GROUPS: NavGroup[] = [
     id: "system",
     label: "Analytics & System",
     items: [
+      { id: "tenants", label: "SaaS Tenants", href: "/tenants", icon: "Globe" },
       { id: "calling", label: "IP Calling Center", href: "/calling", icon: "PhoneCall" },
       { id: "sms", label: "SMS Messaging", href: "/sms", icon: "MessageSquare" },
       { id: "reports", label: "Reports & Analytics", href: "/reports", icon: "BarChart3" },
@@ -108,7 +109,7 @@ export const ROLE_PERMISSIONS: Record<
     badgeColor: "bg-navy text-white",
   },
   "Hospital Admin": {
-    allowedModules: ALL_MODULE_IDS,
+    allowedModules: ALL_MODULE_IDS.filter((m) => m !== "tenants"),
     defaultRoute: "/",
     description: "Complete hospital administration, clinical operations, staff scheduling, and analytics.",
     badgeColor: "bg-primary text-white",

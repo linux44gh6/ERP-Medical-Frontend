@@ -15,6 +15,7 @@ import {
   ChevronDown,
   ChevronRight,
   FlaskConical,
+  Globe,
   HeartPulse,
   Hospital,
   Landmark,
@@ -84,6 +85,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const {
+    tenants,
+    activeTenant,
+    switchTenant,
     currentUser,
     loginAsRole,
     logout,
@@ -99,6 +103,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
+  const [tenantMenuOpen, setTenantMenuOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
@@ -113,10 +118,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     system: true,
   });
 
-  const allowedSet = useMemo(
-    () => new Set(ROLE_PERMISSIONS[currentUser.role].allowedModules),
-    [currentUser.role]
-  );
+  const allowedSet = useMemo(() => {
+    const roleAllowed = new Set(ROLE_PERMISSIONS[currentUser.role].allowedModules);
+    const tenantAllowed = new Set(activeTenant.enabledModules);
+    // Super Admin always retains access to SaaS Tenants console across any tenant
+    if (currentUser.role === "Super Admin") {
+      tenantAllowed.add("tenants");
+    }
+    return new Set([...roleAllowed].filter((m) => tenantAllowed.has(m)));
+  }, [currentUser.role, activeTenant.enabledModules]);
 
   const visibleGroups = useMemo(() => {
     return SIDEBAR_GROUPS.map((g) => ({
@@ -184,8 +194,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return results.slice(0, 8);
   }, [globalSearch, patients, doctors, diagnosticOrders, medicines, invoices]);
 
-  // Render full-page without shell on /login
-  if (pathname === "/login") {
+  // Render full-page without shell on /login and /signup
+  if (pathname === "/login" || pathname === "/signup") {
     return (
       <>
         {children}
@@ -221,8 +231,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Activity className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold tracking-tight text-white">MedCore ERP</p>
-            <p className="truncate text-[10px] font-medium text-teal-300/90">Hospital · Lab · Clinic</p>
+            <p className="truncate text-sm font-bold tracking-tight text-white">{activeTenant.name}</p>
+            <p className="truncate text-[10px] font-medium text-teal-300/90">
+              {activeTenant.facilityType} · {activeTenant.plan}
+            </p>
           </div>
         </Link>
         <button
@@ -512,14 +524,74 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </Link>
 
-            {/* Login Page Shortcut */}
-            <Link
-              href="/login"
-              className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 xl:inline-flex"
-            >
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              {settings.hospitalName.split(" ")[0]}
-            </Link>
+            {/* Multi-Tenant Workspace Switcher */}
+            <div className="relative hidden xl:block">
+              <button
+                onClick={() => {
+                  setTenantMenuOpen((v) => !v);
+                  setRoleMenuOpen(false);
+                  setQuickAddOpen(false);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-[#142D4E] hover:bg-slate-50"
+                title="Switch Tenant Organization"
+              >
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                <span className="max-w-[140px] truncate">{activeTenant.name}</span>
+                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+              </button>
+              {tenantMenuOpen && (
+                <div className="absolute right-0 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                  <div className="border-b border-slate-100 px-2.5 pb-2 pt-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Multi-Tenant Workspaces ({tenants.length})
+                    </p>
+                  </div>
+                  <div className="mt-1 space-y-1">
+                    {tenants.map((t) => (
+                      <button
+                        key={t.id}
+                        onClick={() => {
+                          switchTenant(t.id);
+                          setTenantMenuOpen(false);
+                        }}
+                        className={cn(
+                          "flex w-full items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors",
+                          activeTenant.id === t.id
+                            ? "bg-[#E6F7F4] text-[#0B7D6E]"
+                            : "text-slate-700 hover:bg-slate-50"
+                        )}
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold">{t.name}</p>
+                          <p className="truncate text-[10px] text-slate-500">
+                            {t.facilityType} · {t.plan}
+                          </p>
+                        </div>
+                        {activeTenant.id === t.id && (
+                          <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#0F9D8A]" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-2 border-t border-slate-100 pt-2 flex items-center justify-between gap-2 px-1">
+                    <Link
+                      href="/signup"
+                      onClick={() => setTenantMenuOpen(false)}
+                      className="text-[11px] font-bold text-[#0F9D8A] hover:underline"
+                    >
+                      + Register Organization
+                    </Link>
+                    <Link
+                      href="/tenants"
+                      onClick={() => setTenantMenuOpen(false)}
+                      className="text-[11px] font-semibold text-slate-500 hover:text-[#142D4E]"
+                    >
+                      Manage All →
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
