@@ -2,9 +2,12 @@
 
 import React, { createContext, useContext, useState, useCallback } from "react";
 import {
+  ActiveCallSession,
   Appointment,
   AppointmentStatus,
   Bed,
+  CallContactType,
+  CallLogEntry,
   ClinicBranch,
   DiagnosticOrder,
   DiagnosticOrderStatus,
@@ -26,9 +29,13 @@ import {
   PharmacySale,
   RosterDay,
   RosterShiftType,
+  SmsGatewayConfig,
+  SmsLogEntry,
+  SmsTarget,
   StaffMember,
   UserAccount,
   UserRole,
+  VoipConfig,
 } from "@/types/erp";
 import {
   DIAGNOSTIC_CATALOG,
@@ -157,6 +164,42 @@ interface ErpContextValue {
   leaveRequests: LeaveRequest[];
   updateLeaveStatus: (id: string, status: LeaveRequest["status"]) => void;
 
+  // VoIP / IP-PBX Calling System
+  voipConfig: VoipConfig;
+  updateVoipConfig: (next: Partial<VoipConfig>) => void;
+  activeCall: ActiveCallSession | null;
+  callLogs: CallLogEntry[];
+  initiateCall: (target: {
+    calleeName: string;
+    calleeType: CallContactType;
+    phoneNumber: string;
+    calleeSubtitle?: string;
+  }) => void;
+  toggleCallMute: () => void;
+  toggleCallHold: () => void;
+  toggleCallSpeaker: () => void;
+  endActiveCall: () => void;
+
+  // SMS System
+  smsConfig: SmsGatewayConfig;
+  updateSmsConfig: (next: Partial<SmsGatewayConfig>) => void;
+  smsLogs: SmsLogEntry[];
+  smsModalTarget: SmsTarget | null;
+  openSmsModal: (target: SmsTarget) => void;
+  closeSmsModal: () => void;
+  sendSms: (payload: {
+    recipientName: string;
+    recipientType: CallContactType;
+    phoneNumber: string;
+    message: string;
+    templateName?: string;
+  }) => void;
+  sendBulkSms: (payload: {
+    recipients: { name: string; type: CallContactType; phone: string }[];
+    message: string;
+    templateName?: string;
+  }) => void;
+
   // Notifications & Settings & Toasts
   notifications: NotificationItem[];
   markNotificationRead: (id: string) => void;
@@ -200,6 +243,96 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
 
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [voipConfig, setVoipConfig] = useState<VoipConfig>({
+    serverIp: "",
+    port: "8089",
+    protocol: "HTTP Click-to-Call",
+    callerExtension: "1001",
+    apiEndpointPath: "/api/v1/call",
+    enabled: false,
+  });
+  const [activeCall, setActiveCall] = useState<ActiveCallSession | null>(null);
+  const [smsConfig, setSmsConfig] = useState<SmsGatewayConfig>({
+    provider: "Custom HTTP Gateway",
+    apiUrl: "",
+    apiKey: "",
+    senderId: "MedCoreERP",
+    enabled: false,
+  });
+  const [smsModalTarget, setSmsModalTarget] = useState<SmsTarget | null>(null);
+  const [smsLogs, setSmsLogs] = useState<SmsLogEntry[]>([
+    {
+      id: "SMS-401",
+      recipientName: "Sophia Martinez",
+      recipientType: "Patient",
+      phoneNumber: "+1 (555) 391-4420",
+      message: "Dear Sophia Martinez, reminder: your appointment with Dr. Aisha Rahman is scheduled for today at 11:15 AM at Downtown Medical Clinic.",
+      templateName: "Appointment Reminder",
+      sentBy: "Hannah Brooks",
+      timestamp: "Today, 08:30 AM",
+      status: "Delivered",
+      gateway: "MedCoreERP (Sim)",
+    },
+    {
+      id: "SMS-402",
+      recipientName: "Arthur Pendelton",
+      recipientType: "Patient",
+      phoneNumber: "+1 (555) 234-8891",
+      message: "Dear Arthur Pendelton, your Diagnostic Report (LAB-2026-8841) is approved and ready for collection at Central Diagnostic Hub.",
+      templateName: "Lab Report Ready",
+      sentBy: "Dr. Priya Nair",
+      timestamp: "Today, 09:45 AM",
+      status: "Delivered",
+      gateway: "MedCoreERP (Sim)",
+    },
+    {
+      id: "SMS-403",
+      recipientName: "Sarah Jenkins, RN",
+      recipientType: "Nurse",
+      phoneNumber: "+1 (555) 201-1101",
+      message: "Hi Sarah Jenkins, RN, your Morning Shift (07:00–15:00) in ICU Ward A has been confirmed on the weekly nursing roster.",
+      templateName: "Duty Shift Alert",
+      sentBy: "Marcus Sterling",
+      timestamp: "Today, 07:00 AM",
+      status: "Delivered",
+      gateway: "MedCoreERP (Sim)",
+    },
+  ]);
+  const [callLogs, setCallLogs] = useState<CallLogEntry[]>([
+    {
+      id: "CALL-901",
+      calleeName: "Dr. Julian Thorne",
+      calleeType: "Doctor",
+      phoneNumber: "+1 (555) 100-2001",
+      callerName: "Dr. Eleanor Vance",
+      timestamp: "Today, 09:42 AM",
+      durationSeconds: 184,
+      status: "Completed",
+      pbxServer: "Local PBX (Sim)",
+    },
+    {
+      id: "CALL-902",
+      calleeName: "Sarah Jenkins, RN",
+      calleeType: "Nurse",
+      phoneNumber: "+1 (555) 201-1101",
+      callerName: "Dr. Eleanor Vance",
+      timestamp: "Today, 10:15 AM",
+      durationSeconds: 67,
+      status: "Completed",
+      pbxServer: "Local PBX (Sim)",
+    },
+    {
+      id: "CALL-903",
+      calleeName: "Arthur Pendelton",
+      calleeType: "Patient",
+      phoneNumber: "+1 (555) 234-8891",
+      callerName: "Hannah Brooks",
+      timestamp: "Today, 11:05 AM",
+      durationSeconds: 0,
+      status: "Missed",
+      pbxServer: "Local PBX (Sim)",
+    },
+  ]);
   const [settings, setSettings] = useState<HospitalSettings>({
     hospitalName: "MedCore Enterprise Healthcare",
     tagline: "Integrated Hospital, Diagnostic Center & Multi-Clinic ERP",
@@ -821,6 +954,236 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     [pushToast]
   );
 
+  const updateVoipConfig = useCallback(
+    (next: Partial<VoipConfig>) => {
+      setVoipConfig((prev) => ({ ...prev, ...next }));
+      pushToast({
+        title: "VoIP / IP-PBX Settings Updated",
+        description: next.serverIp ? `PBX Server IP set to ${next.serverIp}` : "Calling configuration saved.",
+        type: "success",
+      });
+    },
+    [pushToast]
+  );
+
+  const initiateCall = useCallback(
+    (target: {
+      calleeName: string;
+      calleeType: CallContactType;
+      phoneNumber: string;
+      calleeSubtitle?: string;
+    }) => {
+      const id = generateId("CALL");
+      const session: ActiveCallSession = {
+        id,
+        calleeName: target.calleeName,
+        calleeType: target.calleeType,
+        calleeSubtitle: target.calleeSubtitle,
+        phoneNumber: target.phoneNumber,
+        status: "Dialing",
+        startedAt: Date.now(),
+        muted: false,
+        speaker: false,
+      };
+      setActiveCall(session);
+
+      // If user configured a real IP-PBX server, dispatch click-to-call webhook
+      if (voipConfig.enabled && voipConfig.serverIp.trim()) {
+        const cleanIp = voipConfig.serverIp.trim().replace(/^https?:\/\//, "");
+        const url = `http://${cleanIp}${voipConfig.port ? `:${voipConfig.port}` : ""}${voipConfig.apiEndpointPath || "/api/v1/call"}`;
+        fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            extension: voipConfig.callerExtension,
+            targetNumber: target.phoneNumber,
+            calleeName: target.calleeName,
+            calleeType: target.calleeType,
+            protocol: voipConfig.protocol,
+          }),
+        }).catch(() => {
+          // Non-blocking fallback to softphone UI when PBX is unreachable from browser
+        });
+      }
+
+      pushToast({
+        title: `Calling ${target.calleeName}`,
+        description: `${target.calleeType} · ${target.phoneNumber}${
+          voipConfig.serverIp ? ` via ${voipConfig.serverIp}` : ""
+        }`,
+        type: "info",
+      });
+
+      // Transition Dialing -> Ringing -> Connected
+      setTimeout(() => {
+        setActiveCall((curr) => (curr && curr.id === id && curr.status === "Dialing" ? { ...curr, status: "Ringing" } : curr));
+      }, 900);
+
+      setTimeout(() => {
+        setActiveCall((curr) =>
+          curr && curr.id === id && curr.status === "Ringing"
+            ? { ...curr, status: "Connected", connectedAt: Date.now() }
+            : curr
+        );
+      }, 2400);
+    },
+    [voipConfig, pushToast]
+  );
+
+  const toggleCallMute = useCallback(() => {
+    setActiveCall((curr) => (curr ? { ...curr, muted: !curr.muted } : null));
+  }, []);
+
+  const toggleCallHold = useCallback(() => {
+    setActiveCall((curr) => {
+      if (!curr) return null;
+      if (curr.status === "Connected") return { ...curr, status: "On Hold" };
+      if (curr.status === "On Hold") return { ...curr, status: "Connected" };
+      return curr;
+    });
+  }, []);
+
+  const toggleCallSpeaker = useCallback(() => {
+    setActiveCall((curr) => (curr ? { ...curr, speaker: !curr.speaker } : null));
+  }, []);
+
+  const endActiveCall = useCallback(() => {
+    setActiveCall((curr) => {
+      if (!curr) return null;
+      const durationSeconds = curr.connectedAt
+        ? Math.max(1, Math.floor((Date.now() - curr.connectedAt) / 1000))
+        : 0;
+      const logEntry: CallLogEntry = {
+        id: curr.id,
+        calleeName: curr.calleeName,
+        calleeType: curr.calleeType,
+        phoneNumber: curr.phoneNumber,
+        callerName: currentUser.name,
+        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        durationSeconds,
+        status: curr.connectedAt ? "Completed" : "Cancelled",
+        pbxServer: voipConfig.serverIp ? `${voipConfig.serverIp}:${voipConfig.port}` : "Local PBX (Sim)",
+      };
+      setCallLogs((prev) => [logEntry, ...prev]);
+      return null;
+    });
+  }, [currentUser.name, voipConfig.serverIp, voipConfig.port]);
+
+  const updateSmsConfig = useCallback(
+    (next: Partial<SmsGatewayConfig>) => {
+      setSmsConfig((prev) => ({ ...prev, ...next }));
+      pushToast({
+        title: "SMS Gateway Settings Saved",
+        description: next.provider ? `Active provider: ${next.provider}` : "SMS configuration updated.",
+        type: "success",
+      });
+    },
+    [pushToast]
+  );
+
+  const openSmsModal = useCallback((target: SmsTarget) => {
+    setSmsModalTarget(target);
+  }, []);
+
+  const closeSmsModal = useCallback(() => {
+    setSmsModalTarget(null);
+  }, []);
+
+  const sendSms = useCallback(
+    (payload: {
+      recipientName: string;
+      recipientType: CallContactType;
+      phoneNumber: string;
+      message: string;
+      templateName?: string;
+    }) => {
+      if (smsConfig.enabled && smsConfig.apiUrl.trim()) {
+        fetch(smsConfig.apiUrl.trim(), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(smsConfig.apiKey ? { Authorization: `Bearer ${smsConfig.apiKey}` } : {}),
+          },
+          body: JSON.stringify({
+            senderId: smsConfig.senderId,
+            to: payload.phoneNumber,
+            message: payload.message,
+            provider: smsConfig.provider,
+          }),
+        }).catch(() => {
+          // Graceful fallback when gateway is offline from browser
+        });
+      }
+
+      const entry: SmsLogEntry = {
+        id: generateId("SMS"),
+        recipientName: payload.recipientName,
+        recipientType: payload.recipientType,
+        phoneNumber: payload.phoneNumber,
+        message: payload.message,
+        templateName: payload.templateName,
+        sentBy: currentUser.name,
+        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        status: "Delivered",
+        gateway: smsConfig.enabled && smsConfig.apiUrl ? smsConfig.provider : `${smsConfig.senderId} (Sim)`,
+      };
+      setSmsLogs((prev) => [entry, ...prev]);
+      pushToast({
+        title: `SMS Sent to ${payload.recipientName}`,
+        description: `${payload.phoneNumber} · ${payload.message.slice(0, 56)}${payload.message.length > 56 ? "..." : ""}`,
+        type: "success",
+      });
+    },
+    [smsConfig, currentUser.name, pushToast]
+  );
+
+  const sendBulkSms = useCallback(
+    (payload: {
+      recipients: { name: string; type: CallContactType; phone: string }[];
+      message: string;
+      templateName?: string;
+    }) => {
+      const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const newEntries: SmsLogEntry[] = payload.recipients.map((r) => {
+        const personalized = payload.message.replace(/\{name\}/gi, r.name);
+        if (smsConfig.enabled && smsConfig.apiUrl.trim()) {
+          fetch(smsConfig.apiUrl.trim(), {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(smsConfig.apiKey ? { Authorization: `Bearer ${smsConfig.apiKey}` } : {}),
+            },
+            body: JSON.stringify({
+              senderId: smsConfig.senderId,
+              to: r.phone,
+              message: personalized,
+              provider: smsConfig.provider,
+            }),
+          }).catch(() => {});
+        }
+        return {
+          id: generateId("SMS"),
+          recipientName: r.name,
+          recipientType: r.type,
+          phoneNumber: r.phone,
+          message: personalized,
+          templateName: payload.templateName || "Bulk Broadcast",
+          sentBy: currentUser.name,
+          timestamp: now,
+          status: "Delivered",
+          gateway: smsConfig.enabled && smsConfig.apiUrl ? smsConfig.provider : `${smsConfig.senderId} (Sim)`,
+        };
+      });
+      setSmsLogs((prev) => [...newEntries, ...prev]);
+      pushToast({
+        title: `Bulk SMS Dispatched (${newEntries.length} recipients)`,
+        description: `Broadcast delivered via ${smsConfig.senderId}`,
+        type: "success",
+      });
+    },
+    [smsConfig, currentUser.name, pushToast]
+  );
+
   return (
     <ErpContext.Provider
       value={{
@@ -875,6 +1238,23 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         staff,
         leaveRequests,
         updateLeaveStatus,
+        voipConfig,
+        updateVoipConfig,
+        activeCall,
+        callLogs,
+        initiateCall,
+        toggleCallMute,
+        toggleCallHold,
+        toggleCallSpeaker,
+        endActiveCall,
+        smsConfig,
+        updateSmsConfig,
+        smsLogs,
+        smsModalTarget,
+        openSmsModal,
+        closeSmsModal,
+        sendSms,
+        sendBulkSms,
         notifications,
         markNotificationRead,
         markAllNotificationsRead,

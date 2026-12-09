@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, HeartPulse, Phone, UserPlus, Users } from "lucide-react";
+import { Eye, HeartPulse, MessageSquare, Phone, PhoneCall, UserPlus, Users } from "lucide-react";
 import { useErp } from "@/context/ErpContext";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/Card";
@@ -15,7 +15,7 @@ import { formatCurrency } from "@/lib/utils";
 
 export default function PatientsPage() {
   const router = useRouter();
-  const { patients, addPatient } = useErp();
+  const { patients, addPatient, initiateCall, openSmsModal } = useErp();
 
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const [modalOpen, setModalOpen] = useState(false);
@@ -159,16 +159,50 @@ export default function PatientsPage() {
     },
     {
       key: "actions",
-      header: "Profile",
+      header: "Actions",
       render: (p) => (
-        <Link
-          href={`/patients/${p.id}`}
-          onClick={(e) => e.stopPropagation()}
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-[#142D4E] hover:border-[#0F9D8A] hover:text-[#0F9D8A]"
-        >
-          <Eye className="h-3.5 w-3.5" />
-          View
-        </Link>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              initiateCall({
+                calleeName: p.fullName,
+                calleeType: "Patient",
+                phoneNumber: p.phone,
+                calleeSubtitle: `${p.id} · Blood ${p.bloodGroup}`,
+              });
+            }}
+            title={`Call ${p.fullName}`}
+            className="inline-flex items-center gap-1 rounded-lg bg-[#E6F7F4] px-2.5 py-1.5 text-xs font-semibold text-[#0B7D6E] hover:bg-[#0F9D8A] hover:text-white"
+          >
+            <PhoneCall className="h-3.5 w-3.5" />
+            Call
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              openSmsModal({
+                recipientName: p.fullName,
+                recipientType: "Patient",
+                phoneNumber: p.phone,
+                subtitle: `${p.id} · Blood ${p.bloodGroup}`,
+              });
+            }}
+            title={`Send SMS to ${p.fullName}`}
+            className="inline-flex items-center gap-1 rounded-lg bg-[#EAF0F7] px-2.5 py-1.5 text-xs font-semibold text-[#142D4E] hover:bg-[#142D4E] hover:text-white"
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            SMS
+          </button>
+          <Link
+            href={`/patients/${p.id}`}
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-[#142D4E] hover:border-[#0F9D8A] hover:text-[#0F9D8A]"
+          >
+            <Eye className="h-3.5 w-3.5" />
+            View
+          </Link>
+        </div>
       ),
     },
   ];

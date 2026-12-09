@@ -81,6 +81,8 @@ export const SIDEBAR_GROUPS: NavGroup[] = [
     id: "system",
     label: "Analytics & System",
     items: [
+      { id: "calling", label: "IP Calling Center", href: "/calling", icon: "PhoneCall" },
+      { id: "sms", label: "SMS Messaging", href: "/sms", icon: "MessageSquare" },
       { id: "reports", label: "Reports & Analytics", href: "/reports", icon: "BarChart3" },
       { id: "notifications", label: "Notifications", href: "/notifications", icon: "Bell", badge: "5" },
       { id: "settings", label: "Settings", href: "/settings", icon: "Settings" },
@@ -114,7 +116,7 @@ export const ROLE_PERMISSIONS: Record<
   "Branch Manager": {
     allowedModules: [
       "dashboard", "patients", "appointments", "doctors", "nurses", "opd", "ipd", "beds",
-      "diagnostics", "pharmacy", "clinics", "billing", "hr", "reports", "notifications", "settings"
+      "diagnostics", "pharmacy", "clinics", "billing", "hr", "calling", "sms", "reports", "notifications", "settings"
     ],
     defaultRoute: "/clinics",
     description: "Manages clinic branches, local doctors, billing targets, and branch-level operations.",
@@ -123,7 +125,7 @@ export const ROLE_PERMISSIONS: Record<
   Doctor: {
     allowedModules: [
       "dashboard", "patients", "appointments", "doctors", "opd", "ipd", "emergency", "ot",
-      "diagnostics", "laboratory", "radiology", "clinics", "notifications"
+      "diagnostics", "laboratory", "radiology", "clinics", "calling", "sms", "notifications"
     ],
     defaultRoute: "/opd",
     description: "Clinical consultations, OPD/IPD notes, e-prescriptions, lab orders, and surgical schedules.",
@@ -131,7 +133,7 @@ export const ROLE_PERMISSIONS: Record<
   },
   Nurse: {
     allowedModules: [
-      "dashboard", "patients", "appointments", "nurses", "opd", "ipd", "emergency", "beds", "ot", "notifications"
+      "dashboard", "patients", "appointments", "nurses", "opd", "ipd", "emergency", "beds", "ot", "calling", "sms", "notifications"
     ],
     defaultRoute: "/ipd",
     description: "Ward care, vitals monitoring, bed allocation, nursing records, and medication administration.",
@@ -139,44 +141,44 @@ export const ROLE_PERMISSIONS: Record<
   },
   Receptionist: {
     allowedModules: [
-      "dashboard", "patients", "appointments", "doctors", "opd", "clinics", "billing", "diagnostics", "notifications"
+      "dashboard", "patients", "appointments", "doctors", "opd", "clinics", "billing", "diagnostics", "calling", "sms", "notifications"
     ],
     defaultRoute: "/appointments",
     description: "Front-desk patient registration, appointment scheduling, check-in, and counter billing.",
     badgeColor: "bg-violet-600 text-white",
   },
   "Lab Technician": {
-    allowedModules: ["dashboard", "patients", "diagnostics", "laboratory", "radiology", "notifications"],
+    allowedModules: ["dashboard", "patients", "diagnostics", "laboratory", "radiology", "calling", "sms", "notifications"],
     defaultRoute: "/laboratory",
     description: "Sample collection, barcode labeling, lab workbench processing, result entry, and verification.",
     badgeColor: "bg-emerald-600 text-white",
   },
   Pathologist: {
-    allowedModules: ["dashboard", "patients", "diagnostics", "laboratory", "radiology", "reports", "notifications"],
+    allowedModules: ["dashboard", "patients", "diagnostics", "laboratory", "radiology", "calling", "sms", "reports", "notifications"],
     defaultRoute: "/diagnostics",
     description: "Clinical result review, abnormal flagging, pathologist sign-off, and diagnostic report approval.",
     badgeColor: "bg-cyan-700 text-white",
   },
   Pharmacist: {
-    allowedModules: ["dashboard", "patients", "pharmacy", "medicine-inventory", "billing", "notifications"],
+    allowedModules: ["dashboard", "patients", "pharmacy", "medicine-inventory", "billing", "calling", "sms", "notifications"],
     defaultRoute: "/pharmacy",
     description: "Prescription dispensing, POS medicine sales, batch & expiry tracking, and low-stock management.",
     badgeColor: "bg-amber-600 text-white",
   },
   Accountant: {
-    allowedModules: ["dashboard", "billing", "insurance", "accounts", "payroll", "reports", "notifications"],
+    allowedModules: ["dashboard", "billing", "insurance", "accounts", "payroll", "calling", "sms", "reports", "notifications"],
     defaultRoute: "/billing",
     description: "Patient invoicing, payment collection, insurance claims, ledgers, and financial statements.",
     badgeColor: "bg-slate-700 text-white",
   },
   "HR Manager": {
-    allowedModules: ["dashboard", "doctors", "nurses", "hr", "payroll", "reports", "notifications"],
+    allowedModules: ["dashboard", "doctors", "nurses", "hr", "payroll", "calling", "sms", "reports", "notifications"],
     defaultRoute: "/hr",
     description: "Employee directory, shift attendance, leave approvals, and monthly payroll processing.",
     badgeColor: "bg-rose-600 text-white",
   },
   "Inventory Manager": {
-    allowedModules: ["dashboard", "medicine-inventory", "inventory", "reports", "notifications"],
+    allowedModules: ["dashboard", "medicine-inventory", "inventory", "calling", "sms", "reports", "notifications"],
     defaultRoute: "/inventory",
     description: "Hospital consumables, medical equipment procurement, vendor purchase orders, and stock audits.",
     badgeColor: "bg-orange-600 text-white",

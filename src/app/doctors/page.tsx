@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Award, Calendar, Mail, Phone, Plus, Star, Stethoscope, UserRoundCheck, Users } from "lucide-react";
+import { Award, Calendar, Mail, MessageSquare, Phone, PhoneCall, Plus, Star, Stethoscope, UserRoundCheck, Users } from "lucide-react";
 import { useErp } from "@/context/ErpContext";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, StatCard } from "@/components/ui/Card";
@@ -11,7 +11,7 @@ import { Doctor } from "@/types/erp";
 import { formatCurrency } from "@/lib/utils";
 
 export default function DoctorsPage() {
-  const { doctors, clinics, addDoctor } = useErp();
+  const { doctors, clinics, addDoctor, initiateCall, openSmsModal } = useErp();
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [addOpen, setAddOpen] = useState(false);
 
@@ -113,6 +113,34 @@ export default function DoctorsPage() {
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant="warning">★ {doc.rating}</Badge>
+                <button
+                  onClick={() =>
+                    initiateCall({
+                      calleeName: doc.name,
+                      calleeType: "Doctor",
+                      phoneNumber: doc.phone,
+                      calleeSubtitle: `${doc.department} · ${doc.specialization}`,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#E6F7F4] px-2.5 py-1.5 text-xs font-semibold text-[#0B7D6E] hover:bg-[#0F9D8A] hover:text-white"
+                >
+                  <PhoneCall className="h-3.5 w-3.5" />
+                  Call
+                </button>
+                <button
+                  onClick={() =>
+                    openSmsModal({
+                      recipientName: doc.name,
+                      recipientType: "Doctor",
+                      phoneNumber: doc.phone,
+                      subtitle: `${doc.department} · ${doc.specialization}`,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#EAF0F7] px-2.5 py-1.5 text-xs font-semibold text-[#142D4E] hover:bg-[#142D4E] hover:text-white"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  SMS
+                </button>
                 <button
                   onClick={() => setSelectedDoctor(doc)}
                   className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-[#142D4E] hover:border-[#0F9D8A] hover:text-[#0F9D8A]"

@@ -406,3 +406,67 @@ export interface NotificationItem {
   timestamp: string;
   read: boolean;
 }
+
+export type CallContactType = "Patient" | "Doctor" | "Nurse" | "Staff" | "External";
+
+export interface VoipConfig {
+  serverIp: string;
+  port: string;
+  protocol: "HTTP Click-to-Call" | "SIP over WebSocket (WSS)" | "Asterisk ARI";
+  callerExtension: string;
+  apiEndpointPath: string;
+  enabled: boolean;
+}
+
+export interface ActiveCallSession {
+  id: string;
+  calleeName: string;
+  calleeType: CallContactType;
+  calleeSubtitle?: string;
+  phoneNumber: string;
+  status: "Dialing" | "Ringing" | "Connected" | "On Hold" | "Ended";
+  startedAt: number;
+  connectedAt?: number;
+  muted: boolean;
+  speaker: boolean;
+}
+
+export interface CallLogEntry {
+  id: string;
+  calleeName: string;
+  calleeType: CallContactType;
+  phoneNumber: string;
+  callerName: string;
+  timestamp: string;
+  durationSeconds: number;
+  status: "Completed" | "Missed" | "Cancelled";
+  pbxServer: string;
+}
+
+export interface SmsGatewayConfig {
+  provider: "Custom HTTP Gateway" | "Twilio" | "BulkSMS BD" | "SSL Wireless" | "Vonage";
+  apiUrl: string;
+  apiKey: string;
+  senderId: string;
+  enabled: boolean;
+}
+
+export interface SmsLogEntry {
+  id: string;
+  recipientName: string;
+  recipientType: CallContactType;
+  phoneNumber: string;
+  message: string;
+  templateName?: string;
+  sentBy: string;
+  timestamp: string;
+  status: "Delivered" | "Sent" | "Failed";
+  gateway: string;
+}
+
+export interface SmsTarget {
+  recipientName: string;
+  recipientType: CallContactType;
+  phoneNumber: string;
+  subtitle?: string;
+}

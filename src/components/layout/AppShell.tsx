@@ -21,8 +21,10 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   Microscope,
   PackageSearch,
+  PhoneCall,
   Pill,
   Plus,
   Receipt,
@@ -44,9 +46,12 @@ import { useErp } from "@/context/ErpContext";
 import { UserRole } from "@/types/erp";
 import { cn } from "@/lib/utils";
 import { ToastContainer } from "@/components/ui/ToastContainer";
+import { CallOverlay } from "@/components/calling/CallOverlay";
+import { QuickSmsModal } from "@/components/sms/QuickSmsModal";
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   LayoutDashboard,
+  MessageSquare,
   Users,
   CalendarClock,
   UserRoundCheck,
@@ -473,6 +478,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </div>
 
+            {/* IP Calling Center Shortcut */}
+            <Link
+              href="/calling"
+              className="relative rounded-xl border border-slate-200 bg-white p-2 text-[#0F9D8A] hover:bg-[#E6F7F4]"
+              aria-label="IP Calling Center"
+              title="Open IP Calling Center"
+            >
+              <PhoneCall className="h-4 w-4" />
+            </Link>
+
+            {/* SMS Center Shortcut */}
+            <Link
+              href="/sms"
+              className="relative rounded-xl border border-slate-200 bg-white p-2 text-[#142D4E] hover:bg-slate-50"
+              aria-label="SMS Messaging Center"
+              title="Open SMS Messaging Center"
+            >
+              <MessageSquare className="h-4 w-4" />
+            </Link>
+
             {/* Notifications */}
             <Link
               href="/notifications"
@@ -503,6 +528,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <ToastContainer />
+      <CallOverlay />
+      <QuickSmsModal />
     </div>
   );
 }

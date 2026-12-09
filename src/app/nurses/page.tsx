@@ -8,7 +8,9 @@ import {
   Clock,
   Download,
   HeartPulse,
+  MessageSquare,
   Moon,
+  PhoneCall,
   Printer,
   Sparkles,
   Sun,
@@ -67,7 +69,7 @@ const SHIFT_META: Record<
 };
 
 export default function NursesPage() {
-  const { nurses, nurseRoster, assignNurseShift, autoBalanceNurseRoster, updateNurseStatus } = useErp();
+  const { nurses, nurseRoster, assignNurseShift, autoBalanceNurseRoster, updateNurseStatus, initiateCall, openSmsModal } = useErp();
 
   const [activeTab, setActiveTab] = useState<"roster" | "directory">("roster");
   const [wardFilter, setWardFilter] = useState("All Wards");
@@ -400,7 +402,39 @@ export default function NursesPage() {
                       <Badge variant="navy">{n.shift}</Badge>
                     </td>
                     <td className="px-4 py-3.5 font-semibold text-slate-800">{n.assignedBeds}</td>
-                    <td className="px-4 py-3.5 text-slate-600">{n.phone}</td>
+                    <td className="px-4 py-3.5 text-slate-600">
+                      <div className="flex items-center gap-2">
+                        <span>{n.phone}</span>
+                        <button
+                          onClick={() =>
+                            initiateCall({
+                              calleeName: n.name,
+                              calleeType: "Nurse",
+                              phoneNumber: n.phone,
+                              calleeSubtitle: `${n.ward} · ${n.shift} Shift`,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#E6F7F4] px-2 py-1 text-[11px] font-semibold text-[#0B7D6E] hover:bg-[#0F9D8A] hover:text-white"
+                        >
+                          <PhoneCall className="h-3 w-3" />
+                          Call
+                        </button>
+                        <button
+                          onClick={() =>
+                            openSmsModal({
+                              recipientName: n.name,
+                              recipientType: "Nurse",
+                              phoneNumber: n.phone,
+                              subtitle: `${n.ward} · ${n.shift} Shift`,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#EAF0F7] px-2 py-1 text-[11px] font-semibold text-[#142D4E] hover:bg-[#142D4E] hover:text-white"
+                        >
+                          <MessageSquare className="h-3 w-3" />
+                          SMS
+                        </button>
+                      </div>
+                    </td>
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-2">
                         <StatusBadge status={n.status} />

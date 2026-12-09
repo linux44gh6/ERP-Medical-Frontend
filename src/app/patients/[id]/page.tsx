@@ -11,7 +11,9 @@ import {
   FlaskConical,
   Mail,
   MapPin,
+  MessageSquare,
   Phone,
+  PhoneCall,
   Pill,
   ShieldCheck,
   User,
@@ -35,7 +37,7 @@ type TabKey = (typeof TABS)[number];
 
 export default function PatientProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { patients, appointments, opdVisits, diagnosticOrders, invoices } = useErp();
+  const { patients, appointments, opdVisits, diagnosticOrders, invoices, initiateCall, openSmsModal } = useErp();
   const [activeTab, setActiveTab] = useState<TabKey>("Overview");
 
   const patient = patients.find((p) => p.id === id) || patients[0];
@@ -55,6 +57,34 @@ export default function PatientProfilePage({ params }: { params: Promise<{ id: s
           Back to Patient Registry
         </Link>
         <div className="flex items-center gap-2">
+          <button
+            onClick={() =>
+              initiateCall({
+                calleeName: patient.fullName,
+                calleeType: "Patient",
+                phoneNumber: patient.phone,
+                calleeSubtitle: `${patient.id} · Blood ${patient.bloodGroup}`,
+              })
+            }
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#142D4E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0E2038]"
+          >
+            <PhoneCall className="h-3.5 w-3.5 text-teal-300" />
+            Call Patient
+          </button>
+          <button
+            onClick={() =>
+              openSmsModal({
+                recipientName: patient.fullName,
+                recipientType: "Patient",
+                phoneNumber: patient.phone,
+                subtitle: `${patient.id} · Blood ${patient.bloodGroup}`,
+              })
+            }
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#142D4E] hover:bg-slate-50"
+          >
+            <MessageSquare className="h-3.5 w-3.5 text-[#0F9D8A]" />
+            Send SMS
+          </button>
           <Link
             href="/appointments"
             className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"

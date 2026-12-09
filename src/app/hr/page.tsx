@@ -1,14 +1,14 @@
 "use client";
 
 import React from "react";
-import { Briefcase, CalendarCheck2, Check, Clock, X } from "lucide-react";
+import { Briefcase, CalendarCheck2, Check, Clock, MessageSquare, PhoneCall, X } from "lucide-react";
 import { useErp } from "@/context/ErpContext";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardHeader, StatCard } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/Badge";
 
 export default function HrPage() {
-  const { staff, leaveRequests, updateLeaveStatus } = useErp();
+  const { staff, leaveRequests, updateLeaveStatus, initiateCall, openSmsModal } = useErp();
 
   const avgAttendance = (staff.reduce((s, e) => s + e.attendanceRate, 0) / Math.max(1, staff.length)).toFixed(1);
 
@@ -42,6 +42,7 @@ export default function HrPage() {
                 <th className="px-4 py-3">Shift</th>
                 <th className="px-4 py-3">Attendance</th>
                 <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Call</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -57,6 +58,38 @@ export default function HrPage() {
                   <td className="px-4 py-3.5 font-bold text-[#0F9D8A]">{e.attendanceRate}%</td>
                   <td className="px-4 py-3.5">
                     <StatusBadge status={e.status} />
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() =>
+                          initiateCall({
+                            calleeName: e.name,
+                            calleeType: "Staff",
+                            phoneNumber: e.phone,
+                            calleeSubtitle: `${e.role} · ${e.department}`,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#E6F7F4] px-2.5 py-1 text-[11px] font-semibold text-[#0B7D6E] hover:bg-[#0F9D8A] hover:text-white"
+                      >
+                        <PhoneCall className="h-3 w-3" />
+                        Call
+                      </button>
+                      <button
+                        onClick={() =>
+                          openSmsModal({
+                            recipientName: e.name,
+                            recipientType: "Staff",
+                            phoneNumber: e.phone,
+                            subtitle: `${e.role} · ${e.department}`,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#EAF0F7] px-2.5 py-1 text-[11px] font-semibold text-[#142D4E] hover:bg-[#142D4E] hover:text-white"
+                      >
+                        <MessageSquare className="h-3 w-3" />
+                        SMS
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
